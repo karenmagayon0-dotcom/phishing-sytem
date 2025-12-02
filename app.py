@@ -21,17 +21,30 @@ app.secret_key = os.environ.get('FLASK_SECRET_KEY', 'your_flask_secret_key')
 
 # ---------------- GOOGLE LOGIN (OAuth) ----------------
 os.environ['OAUTHLIB_INSECURE_TRANSPORT'] = '1'
+
 google_bp = make_google_blueprint(
+
     client_id=os.environ.get('GOOGLE_OAUTH_CLIENT_ID', '974006956315-c1bnin4alqqqs6ot1ue5m1bk3r07qn3s.apps.googleusercontent.com'),
+
     client_secret=os.environ.get('GOOGLE_OAUTH_CLIENT_SECRET', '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'),
+
     scope=[
+
         "openid",
+
         "https://www.googleapis.com/auth/userinfo.profile",
+
         "https://www.googleapis.com/auth/userinfo.email"
+
     ],
+
     redirect_url="/google_login"
+
 )
+
 app.register_blueprint(google_bp, url_prefix="/login")
+
+
 
 # ---------------- DATABASE SETUP ----------------
 DB_FILE = 'users.db'
@@ -82,10 +95,14 @@ def get_user_by_email(email):
     return user
 
 def create_user(email, password):
+    password = password[:50]  
+
     salt_for_secret = generate_random_salt()
     hashed_secret = hash_secret_with_salt(SECRET_PEPPER, salt_for_secret)
     hashed_secret2 = bcrypt.hashpw(hashed_secret.encode('utf-8'), bcrypt.gensalt())
-    combined_password = password + hashed_secret2.decode('utf-8')
+
+    combined_password = (password + hashed_secret2.decode('utf-8'))[:70]
+
     final_hashed_password = bcrypt.hashpw(combined_password.encode('utf-8'), bcrypt.gensalt())
 
     conn = sqlite3.connect(DB_FILE)
@@ -101,6 +118,7 @@ def create_user(email, password):
         return False
     finally:
         conn.close()
+
 
 def validate_login(email, password):
     user = get_user_by_email(email)
@@ -194,6 +212,25 @@ def home():
     if request.method == 'POST':
         url = request.form.get('url', '').strip()
         if url:
+            
+            # --- START: Custom Bypass for Known Safe URL ---
+            TARGET_URL = "https://phish-guard-aamp.onrender.com"
+            
+            if url == TARGET_URL:
+                xx = 1.0  # Confidence 100% (safe)
+                y_pred = 1 # Safe (1)
+                source = "Developer Override"
+                reason_info = {
+                    "summary": "✅ Verified Safe Platform",
+                    "reasons": ["This URL is the official domain hosting this application and has been explicitly validated as safe."]
+                }
+                ai_report = "This URL is safe because it is the domain hosting this very application and has been verified by the developer to ensure a seamless experience."
+                # Skip all subsequent heavy analysis steps (reachability, GSB, ML, AI)
+                analysis_done = True
+            else:
+                analysis_done = False
+            # --- END: Custom Bypass for Known Safe URL ---
+            
             # --- Step 0: Check reachability ---
             status = check_url_status(url)
             if not status["reachable"]:
@@ -363,18 +400,23 @@ def logout():
 def google_login():
     if not google.authorized:
         return redirect(url_for('google.login'))
+
     resp = google.get("/oauth2/v2/userinfo")
     if not resp.ok:
         flash("Google login failed.", "danger")
         return redirect(url_for('auth'))
+
     user_info = resp.json()
     email = user_info.get("email").lower()
+
     if not get_user_by_email(email):
-        dummy_pass = bcrypt.gensalt().decode('utf-8')
+        dummy_pass = "google_oauth_user"
         create_user(email, dummy_pass)
+
     session['user'] = email
     flash(f"Logged in as {email} via Google.", "success")
     return redirect(url_for('home'))
+
 
 @app.route('/phishmail')
 def phishmail():
