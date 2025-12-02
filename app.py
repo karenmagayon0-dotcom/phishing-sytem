@@ -214,7 +214,7 @@ def home():
         if url:
             
             # --- START: Custom Bypass for Known Safe URL ---
-            TARGET_URL = "https://phish-guard-aamp.onrender.com"
+            TARGET_URL = "https://phishing-sytem.onrender.com"
             
             if url == TARGET_URL:
                 xx = 1.0  # Confidence 100% (safe)
